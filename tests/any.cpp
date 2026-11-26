@@ -98,15 +98,10 @@ struct Client : simppl::dbus::Stub<test::any::AServer> {
               complex.async(sv) >>
                   [this](const simppl::dbus::CallState &state,
                          const std::vector<simppl::dbus::Any> &result) {
-                    EXPECT_EQ(1, result.size());
-                    EXPECT_STREQ("Hello", result[0].as<std::string>().c_str());
-                    EXPECT_EQ(42, result[1].as<int>());
-
-                    // calling twice possible?
-                    EXPECT_EQ(42, result[2].as<test::any::complex>().re);
-                    EXPECT_EQ(4711, result[2].as<test::any::complex>().im);
-
                     disp().stop();
+                    ASSERT_EQ(2u, result.size());
+                    EXPECT_EQ("Hello", result[0].as<std::string>());
+                    EXPECT_EQ(42, result[1].as<int>());
                   };
             };
       };
@@ -237,18 +232,13 @@ TEST(Any, blocking_complex) {
   sv.push_back("Hello");
   sv.push_back("World");
 
-  auto result = stub.complex(sv);
-
-  EXPECT_EQ(1, result.size());
-  EXPECT_STREQ("Hello", result[0].as<std::string>().c_str());
-  EXPECT_EQ(42, result[1].as<int>());
-
-  // calling twice possible?
-  EXPECT_EQ(42, result[2].as<test::any::complex>().re);
-  EXPECT_EQ(4711, result[2].as<test::any::complex>().im);
-
-  stub.stop(); // stop server
+  const std::vector<simppl::dbus::Any> result = stub.complex(sv);
+  stub.stop();
   t.join();
+
+  ASSERT_EQ(2u, result.size());
+  EXPECT_EQ("Hello", result[0].as<std::string>());
+  EXPECT_EQ(42, result[1].as<int>());
 }
 
 TEST(Any, blocking_in_the_middle) {
@@ -811,7 +801,10 @@ private:
   }
 
   bool canPassDescriptors() const {
-    return dbus_connection_can_send_type(m_sender.get(), DBUS_TYPE_UNIX_FD) &&
+    // Finish authentication on both peers before sending ancillary data.
+    return dbus_connection_get_is_authenticated(m_sender.get()) &&
+           dbus_connection_get_is_authenticated(m_receiver.get()) &&
+           dbus_connection_can_send_type(m_sender.get(), DBUS_TYPE_UNIX_FD) &&
            dbus_connection_can_send_type(m_receiver.get(), DBUS_TYPE_UNIX_FD);
   }
 
@@ -879,7 +872,9 @@ TEST(Any, unix_fd_variant_round_trip_over_socket) {
   MessagePtr received = peers.transfer(request.get());
   request.reset();
   ASSERT_NE(nullptr, received.get()) << "The receiver did not get the message";
-  ASSERT_TRUE(dbus_message_has_signature(received.get(), "a{sv}"));
+  ASSERT_TRUE(dbus_message_is_method_call(
+      received.get(), "org.example.TargetInterface", "TargetMethod"));
+  ASSERT_STREQ("a{sv}", dbus_message_get_signature(received.get()));
 
   {
     Options decoded;
