@@ -16,7 +16,10 @@ namespace dbus
 
 
 /**
- * RAII object.
+ * Wraps an owned or borrowed UNIX file descriptor.
+ *
+ * Copying an owned handle duplicates it; copying a borrowed handle does not
+ * extend its lifetime. Moving transfers the handle and its ownership mode.
  */
 class FileDescriptor
 {
@@ -54,6 +57,9 @@ private:
 };
 
 
+template<>
+struct detail::typecode_switch<FileDescriptor, void> { enum { value = DBUS_TYPE_UNIX_FD }; };
+
 struct FileDescriptorCodec
 {
    static
@@ -68,8 +74,13 @@ struct FileDescriptorCodec
 
 
 /**
- * File descriptors must be valid for transfer, otherwise the fd will
- * not be part of the message!
+ * Encodes a valid UNIX descriptor without taking ownership of the sender's
+ * handle. Decoding into a default-constructed FileDescriptor adopts the
+ * duplicate returned by libdbus; it stays open after the message is released.
+ *
+ * The sender and receiver hold distinct handles to the same open file
+ * description. They share the file offset for seekable files; encoding and
+ * decoding do not rewind it.
  */
 template<>
 struct Codec<FileDescriptor> : public FileDescriptorCodec {};

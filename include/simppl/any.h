@@ -52,8 +52,16 @@ template <> void encode2(DBusMessageIter &iter, const Any &val);
 template <> void encode2(DBusMessageIter &iter, const std::string &val);
 
 /**
- * A true D-Bus variant that can really hold *anything*, as a replacement
- * for variants.
+ * A dynamically typed D-Bus variant.
+ *
+ * With `simppl/filedescriptor.h` included, store a `FileDescriptor` as `h`
+ * or a `std::vector<FileDescriptor>` as `ah`. For example, a
+ * `std::map<std::string, Any>` can carry an FD array as a variant in `a{sv}`.
+ *
+ * Storing or extracting a descriptor follows FileDescriptor's copy semantics:
+ * owned handles are duplicated, and borrowed handles stay borrowed. Keep a
+ * borrowed handle open until the message is encoded. Decoded variants hold
+ * owned handles independent of the message's lifetime.
  **/
 struct Any {
   // DBUS_TYPE_...
