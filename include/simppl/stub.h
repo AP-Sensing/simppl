@@ -3,6 +3,7 @@
 
 
 #include <algorithm>
+#include <functional>
 #include <typeinfo>
 #include <cxxabi.h>
 

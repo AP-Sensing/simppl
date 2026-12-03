@@ -137,8 +137,8 @@ template <> struct Codec<Any> {
   static void encode(DBusMessageIter &iter, const Any &v) { encode2(iter, v); }
 
   static void decode(DBusMessageIter &orig, Any &v) {
+    // decode2() already moves the iterator past the value.
     v = decode2<Any>(orig);
-    dbus_message_iter_next(&orig);
   }
 
   static inline std::ostream &make_type_signature(std::ostream &os) {
@@ -152,8 +152,8 @@ template <> struct Codec<IntermediateAnyVec> {
   }
 
   static void decode(DBusMessageIter &orig, IntermediateAnyVec &v) {
+    // decode2() already moves the iterator past the value.
     v = decode2<IntermediateAnyVec>(orig);
-    dbus_message_iter_next(&orig);
   }
 
   static inline std::ostream &make_type_signature(std::ostream &os) {
@@ -171,8 +171,8 @@ template <> struct Codec<IntermediateAnyMapElement> {
   }
 
   static void decode(DBusMessageIter &orig, IntermediateAnyMapElement &v) {
+    // decode2() already moves the iterator past the value.
     v = decode2<IntermediateAnyMapElement>(orig);
-    dbus_message_iter_next(&orig);
   }
 
   static inline std::ostream &make_type_signature(std::ostream &os) {
@@ -189,8 +189,8 @@ template <> struct Codec<IntermediateAnyTuple> {
   }
 
   static void decode(DBusMessageIter &orig, IntermediateAnyTuple &v) {
+    // decode2() already moves the iterator past the value.
     v = decode2<IntermediateAnyTuple>(orig);
-    dbus_message_iter_next(&orig);
   }
 
   static inline std::ostream &make_type_signature(std::ostream &os) {
@@ -254,8 +254,9 @@ template <typename T, typename Alloc> struct is_type<std::vector<T, Alloc>> {
 // Base case: Last type
 template <size_t I = 0, typename... Types>
 inline std::enable_if_t<(I >= sizeof...(Types)), bool>
-check_tuple_rec(const std::vector<std::any> & /*elements*/) {
-  return true;
+check_tuple_rec(const std::vector<std::any> &elements) {
+  // A struct with more members is a different type.
+  return elements.size() == sizeof...(Types);
 }
 
 // Recursive case
@@ -328,7 +329,7 @@ template <typename Key, typename T, typename Compare, typename Allocator>
 struct is_type<std::map<Key, T, Compare, Allocator>> {
   static bool check(const std::any &any) {
     if (any.type() == typeid(Any)) {
-      return is_type<std::vector<IntermediateAnyMapElement, Allocator>>::check(
+      return is_type<std::map<Key, T, Compare, Allocator>>::check(
           std::any_cast<Any>(any).value_);
     }
 
@@ -464,8 +465,7 @@ template <typename... Types> struct as_type<std::variant<Types...>> {
     // Unwrap any in any in any in ...
     std::any anyInner = std::any_cast<Any>(any).value_;
     if (anyInner.type() == typeid(Any)) {
-      return is_type<std::variant<Types...>>::check(
-          std::any_cast<Any>(any).value_);
+      return as_type<std::variant<Types...>>::convert(anyInner);
     }
 
     std::variant<Types...> result;
@@ -477,6 +477,10 @@ template <typename... Types> struct as_type<std::variant<Types...>> {
 template <typename Key, typename T, typename Compare, typename Allocator>
 struct as_type<std::map<Key, T, Compare, Allocator>> {
   static std::map<Key, T, Compare, Allocator> convert(const std::any &any) {
+    if (any.type() == typeid(Any)) {
+      return as_type<std::map<Key, T, Compare, Allocator>>::convert(
+          std::any_cast<Any>(any).value_);
+    }
     assert(any.type() == typeid(IntermediateAnyVec));
 
     std::map<Key, T, Compare, Allocator> result;

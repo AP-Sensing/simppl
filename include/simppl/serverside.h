@@ -2,6 +2,8 @@
 #define SIMPPL_SERVERSIDE_H
 
 
+#include <functional>
+
 #include <dbus/dbus.h>
 
 #include "simppl/calltraits.h"

@@ -3,6 +3,7 @@
 
 
 #include <tuple>
+#include <functional>
 
 #include "simppl/serialization.h"
 #include "simppl/for_each.h"

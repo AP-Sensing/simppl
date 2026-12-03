@@ -134,6 +134,10 @@ private:
     */
    void init(int have_introspection, const char* busname, bool skipRegistration, bool skipEnumeration);
 
+   /// Opens and registers the connection for init(); throws on any failure
+   /// and leaves the cleanup of a partly set up connection to init().
+   void connect(const char* busname, bool skipRegistration, bool skipEnumeration);
+
    void register_signal_match(const std::string& match_string);
    void unregister_signal_match(const std::string& match_string);
 

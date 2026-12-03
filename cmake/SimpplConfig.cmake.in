@@ -1,13 +1,15 @@
 @PACKAGE_INIT@
 
+include(CMakeFindDependencyMacro)
+
+# Provide path for scripts (this dir also carries the FindDBUS.cmake module installed alongside this file)
+list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_LIST_DIR}")
+
 # Same syntax as find_package
 find_dependency(DBUS REQUIRED)
 
 check_required_components(Simppl)
 
 if(NOT TARGET Simppl::simppl)
-    # Provide path for scripts
-    list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_LIST_DIR}")
-
-    include(${CMAKE_CURRENT_LIST_DIR}/Catch2Targets.cmake)
+    include(${CMAKE_CURRENT_LIST_DIR}/SimpplTargets.cmake)
 endif()

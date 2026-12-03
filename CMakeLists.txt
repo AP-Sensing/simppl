@@ -2,7 +2,7 @@
 # Setup the cmake file to be added with a find_package
 # or an add_subdirectory.
 #
-cmake_minimum_required(VERSION 3.5)
+cmake_minimum_required(VERSION 3.10)
 project(simppl VERSION 0.4.0)
 
 # Configuration specific to being the main project
@@ -46,8 +46,7 @@ set(CMAKE_THREAD_PREFER_PTHREAD TRUE)
 set(THREADS_PREFER_PTHREAD_FLAG TRUE)
 find_package(Threads REQUIRED)
 
-find_package(DBus REQUIRED)
-find_package(Boost)
+find_package(DBUS REQUIRED)
 
 
 add_library(simppl
@@ -123,6 +122,9 @@ if(SIMPPL_NOT_SUBPROJECT)
     )
     install(DIRECTORY include/simppl
         DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
+    )
+    install(FILES cmake/FindDBUS.cmake
+        DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/simppl
     )
 
     configure_package_config_file(cmake/SimpplConfig.cmake.in

@@ -2,6 +2,7 @@
 #define SIMPPL_DETAIL_HOLDERS_H
 
 
+#include <functional>
 #include <variant>
 
 #include "callinterface.h"

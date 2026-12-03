@@ -1,6 +1,7 @@
 #ifndef SIMPPL_SKELETONBASE_H
 #define SIMPPL_SKELETONBASE_H
 
+#include <functional>
 #include <string>
 #include <vector>
 

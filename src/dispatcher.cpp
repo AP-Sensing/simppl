@@ -395,6 +395,32 @@ void Dispatcher::init(int have_introspection, const char* busname, bool skipRegi
    conn_ = nullptr;
    request_timeout_ = DBUS_TIMEOUT_USE_DEFAULT;
 
+   // The destructor does not run when the constructor throws, so every error
+   // below must release the connection (and its socket) and the private data
+   // itself; callers that retry a failed connection would leak both otherwise.
+   try
+   {
+      connect(busname, skipRegistration, skipEnumeration);
+   }
+   catch(...)
+   {
+      if (conn_)
+      {
+         dbus_connection_close(conn_);
+         dbus_connection_unref(conn_);
+         conn_ = nullptr;
+      }
+
+      delete d;
+      d = nullptr;
+
+      throw;
+   }
+}
+
+
+void Dispatcher::connect(const char* busname, bool skipRegistration, bool skipEnumeration)
+{
    DBusError err;
    dbus_error_init(&err);
 
@@ -460,20 +486,38 @@ void Dispatcher::init(int have_introspection, const char* busname, bool skipRegi
       DBusMessage* msg = dbus_message_new_method_call("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "ListNames"); 
       dbus_error_init(&err);
       DBusMessage* reply = dbus_connection_send_with_reply_and_block(conn_, msg, 1000, &err);
-      assert(reply);
-      dbus_error_free(&err);  
-      std::vector<std::string> busnames;  
-      DBusMessageIter iter;
-      dbus_message_iter_init(reply, &iter);
-      decode(iter, busnames); 
+      dbus_message_unref(msg);
+
+      // A bus that does not answer within the timeout (or an error reply)
+      // must not take the process down: report it like any other failure.
+      if (!reply)
+      {
+         if (!dbus_error_is_set(&err))
+            dbus_set_error_const(&err, DBUS_ERROR_FAILED, "ListNames returned no reply");
+
+         throw RuntimeError("ListNames", std::move(err));
+      }
+      dbus_error_free(&err);
+
+      std::vector<std::string> busnames;
+      try
+      {
+         DBusMessageIter iter;
+         dbus_message_iter_init(reply, &iter);
+         decode(iter, busnames);
+      }
+      catch(...)
+      {
+         dbus_message_unref(reply);
+         throw;
+      }
+      dbus_message_unref(reply);
+
       for(auto& busname : busnames)
       {
          if (busname[0] != ':')
             d->busnames_.insert(busname);
       }
-
-      dbus_message_unref(msg);
-      dbus_message_unref(reply);
    }
 }
 
